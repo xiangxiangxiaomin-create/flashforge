@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>FlashForge — Turn any lesson into a study kit</title>
+<style>
+  :root {
+    --bg: #0e1512;
+    --panel: #16211c;
+    --panel-2: #1b2a23;
+    --border: #2a3d33;
+    --text: #e8f0ea;
+    --muted: #9db3a4;
+    --accent: #4ade80;
+    --accent-dim: #22c55e;
+    --amber: #fbbf24;
+    --amber-bg: #2b2205;
+    --red: #f87171;
+    --blue: #60a5fa;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.55;
+  }
+  .wrap { max-width: 880px; margin: 0 auto; padding: 28px 18px 60px; }
+  header h1 { margin: 0; font-size: 2rem; letter-spacing: -0.5px; }
+  header h1 span { color: var(--accent); }
+  header p { color: var(--muted); margin: 6px 0 0; }
+  .note {
+    margin-top: 20px;
+    background: var(--amber-bg);
+    border: 1px solid #6b5410;
+    border-radius: 10px;
+    padding: 14px 16px;
+    font-size: 0.95rem;
+  }
+  .note strong { color: var(--amber); }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    margin-top: 18px;
+  }
+  .card h2 { margin: 0 0 10px; font-size: 1.15rem; }
+  label { display: block; font-weight: 600; margin-bottom: 8px; }
+  textarea {
+    width: 100%;
+    min-height: 170px;
+    resize: vertical;
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    font: inherit;
+    padding: 12px;
+  }
+  textarea:focus { outline: 2px solid var(--accent-dim); }
+  .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 12px; }
+  button {
+    font: inherit;
+    font-weight: 600;
+    border: 0;
+    border-radius: 8px;
+    padding: 10px 16px;
+    cursor: pointer;
+    background: var(--accent-dim);
+    color: #04150a;
+  }
+  button:hover { filter: brightness(1.1); }
+  button.secondary { background: var(--panel-2); color: var(--text); border: 1px solid var(--border); }
+  button:disabled { opacity: 0.55; cursor: default; }
+  .check { display: flex; align-items: center; gap: 8px; font-weight: 400; cursor: pointer; }
+  .check input { width: 17px; height: 17px; accent-color: var(--accent-dim); }
+  .error {
+    display: none;
+    margin-top: 12px;
+    color: var(--red);
+    background: #2b1214;
+    border: 1px solid #5b2226;
+    border-radius: 8px;
+    padding: 10px 12px;
+  }
+  .status { margin-top: 12px; color: var(--muted); min-height: 1.4em; }
+  .status .spinner {
+    display: inline-block; width: 14px; height: 14px;
+    border: 2px solid var(--border); border-top-color: var(--accent);
+    border-radius: 50%; animation: spin 0.8s linear infinite;
+    vertical-align: -2px; margin-right: 6px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .pill {
+    display: inline-block;
+    font-size: 0.82rem;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 999px;
+    margin-left: 8px;
+    vertical-align: middle;
+  }
+  .pill.transformer { background: #123f22; color: var(--accent); border: 1px solid #1f6b38; }
+  .pill.fallback { background: #3a2c07; color: var(--amber); border: 1px solid #6b5410; }
+  .pill.offline { background: #1e293b; color: var(--blue); border: 1px solid #334155; }
+  #results { display: none; }
+  #results.visible { display: block; }
+  .summary-text { font-size: 1.05rem; }
+  .flashcard-stage { perspective: 900px; margin: 14px 0; }
+  .flashcard {
+    min-height: 150px;
+    cursor: pointer;
+    position: relative;
+    transform-style: preserve-3d;
+    transition: transform 0.45s;
+  }
+  .flashcard.flipped { transform: rotateY(180deg); }
+  .face {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    text-align: center;
+    padding: 20px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+  .face.front { font-size: 1.5rem; font-weight: 700; }
+  .face.back { transform: rotateY(180deg); font-size: 1.02rem; }
+  .face .hint { position: absolute; bottom: 8px; right: 12px; font-size: 0.75rem; color: var(--muted); font-weight: 400; }
+  .progress-wrap { margin: 12px 0 4px; }
+  .progress-bar { height: 10px; background: var(--panel-2); border-radius: 999px; overflow: hidden; border: 1px solid var(--border); }
+  .progress-fill { height: 100%; width: 0%; background: var(--accent-dim); transition: width 0.3s; }
+  .progress-text { color: var(--muted); font-size: 0.92rem; margin-top: 6px; }
+  .quiz-q { font-size: 1.05rem; margin: 6px 0 12px; }
+  .quiz-q .blank { font-weight: 800; color: var(--accent); }
+  .options { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .options button {
+    background: var(--panel-2); color: var(--text);
+    border: 1px solid var(--border); text-align: left; font-weight: 500;
+  }
+  .options button.correct { background: #14532d; border-color: var(--accent-dim); color: #bbf7d0; }
+  .options button.wrong { background: #450a0a; border-color: var(--red); color: #fecaca; }
+  .options button:disabled { opacity: 1; cursor: default; }
+  .options button:disabled:not(.correct):not(.wrong) { opacity: 0.5; }
+  .score { font-weight: 700; margin-top: 12px; }
+  .meta { color: var(--muted); font-size: 0.9rem; }
+  footer { margin-top: 28px; color: var(--muted); font-size: 0.9rem; text-align: center; }
+  footer .lock { color: var(--accent); }
+  @media (max-width: 560px) { .options { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>⚡ Flash<span>Forge</span></h1>
+    <p>Paste any lesson — get a summary, flashcards, and a quiz in seconds. The AI runs entirely in your browser: no server, no account, no API key, nothing uploaded.</p>
+  </header>
+
+  <div class="note" id="first-run-note">
+    <strong>⚠️ First run — one-time download:</strong>
+    the first time you generate with the in-browser transformer, your browser downloads
+    <strong>~500&nbsp;MB of quantized model weights</strong> (one time only, then cached by the
+    browser — about 1 minute on a fast connection). After that, FlashForge works
+    <strong>fully offline</strong>. If the model can't load, the built-in extractive
+    summarizer takes over automatically, so the tool always works.
+  </div>
+
+  <section class="card">
+    <label for="lesson">Your lesson</label>
+    <textarea id="lesson" placeholder="Paste a lesson, a chapter, or lecture notes here (at least 80 characters)…"></textarea>
+    <div class="row">
+      <button id="load-sample" class="secondary">Load sample lesson</button>
+      <button id="generate">Generate study kit</button>
+      <label class="check"><input type="checkbox" id="use-transformer" checked> Try in-browser transformer first</label>
+    </div>
+    <div class="error" id="error"></div>
+    <div class="status" id="status"></div>
+  </section>
+
+  <div id="results">
+    <section class="card" id="summary-card">
+      <h2>Summary <span class="pill offline" id="mode-pill">extractive (offline)</span></h2>
+      <p class="summary-text" id="summary-text"></p>
+      <div class="row">
+        <button id="copy-summary" class="secondary">Copy summary</button>
+        <button id="download-deck" class="secondary">Download deck (.json)</button>
+      </div>
+    </section>
+
+    <section class="card" id="flashcards-card">
+      <h2>Flashcards</h2>
+      <div class="flashcard-stage">
+        <div class="flashcard" id="flashcard" tabindex="0" role="button" aria-label="Flashcard — click to flip">
+          <div class="face front"><span id="card-front"></span><span class="hint">click to flip</span></div>
+          <div class="face back"><span id="card-back"></span><span class="hint">click to flip back</span></div>
+        </div>
+      </div>
+      <div class="row">
+        <button id="know-btn">I know this ✓</button>
+        <button id="still-btn" class="secondary">Still learning</button>
+        <button id="next-card-btn" class="secondary">Next card →</button>
+      </div>
+      <div class="progress-wrap">
+        <div class="progress-bar"><div class="progress-fill" id="progress-fill"></div></div>
+        <div class="progress-text" id="progress-text">0 of 0 cards mastered</div>
+      </div>
+    </section>
+
+    <section class="card" id="quiz-card">
+      <h2>Quiz</h2>
+      <p class="quiz-q" id="quiz-question"></p>
+      <div class="options" id="quiz-options"></div>
+      <div class="row">
+        <button id="next-q-btn" class="secondary">Next question →</button>
+        <span class="score" id="score-text">Score 0/0</span>
+      </div>
+    </section>
+  </div>
+
+  <footer>
+    <span class="lock">🔒 Nothing is uploaded.</span>
+    Summarization runs in your browser with Transformers.js + ONNX Runtime Web;
+    flashcards and quiz are generated locally from your text.
+  </footer>
+</div>
+
+<script type="module">
+/* ------------------------------------------------------------------ */
+/* FlashForge — single-file study-kit generator.                       */
+/* Summary: in-browser transformer (distilbart) with a deterministic   */
+/* extractive fallback. Flashcards + cloze quiz are deterministic.     */
+/* ------------------------------------------------------------------ */
+
+const TRANSFORMERS_URL = 'https://cdn.jsdelivr.net/npm/@xenova/transformers@2.17.2';
+const MODEL_ID = 'Xenova/distilbart-cnn-12-6';
+const MIN_INPUT_CHARS = 80;
+const MAX_CARDS = 12;
+const MAX_QUIZ = 8;
+
+let transformersUrl = TRANSFORMERS_URL;
+let modelBase = null;      // test hook: local model dir
+let wasmPaths = null;      // test hook: local onnxruntime wasm dir
+let summarizer = null;     // cached pipeline
+
+const $ = (id) => document.getElementById(id);
+const lessonEl = $('lesson'), errorEl = $('error'), statusEl = $('status'),
+      resultsEl = $('results'), summaryEl = $('summary-text'), pillEl = $('mode-pill');
+
+const SAMPLE_LESSON = [
+  'Photosynthesis is the process by which green plants convert sunlight into chemical energy.',
+  'Inside the leaf, tiny structures called chloroplasts capture light energy using a green pigment called chlorophyll.',
+  'During the light-dependent reactions, water molecules are split apart, releasing oxygen gas as a byproduct.',
+  'The energy captured from sunlight is stored in molecules called ATP and NADPH.',
+  'In the next stage, known as the Calvin cycle, carbon dioxide from the air is combined with hydrogen to build glucose, a simple sugar.',
+  'Glucose provides the plant with energy for growth and can be stored as starch for later use.',
+  'Without photosynthesis, nearly all life on Earth would lack both food and oxygen.',
+  'Plants release the oxygen we breathe as a waste product of this process.',
+  'Farmers depend on photosynthesis to grow crops that feed people and animals around the world.',
+  'Scientists study photosynthesis to develop better crop varieties and to understand how forests help slow climate change by absorbing carbon dioxide.',
+  'Even the fossil fuels we burn today began as ancient plants that stored sunlight millions of years ago.'
+].join(' ');
+
+/* ------------------------- text helpers --------------------------- */
+
+function splitSentences(text) {
+  return text
+    .replace(/\s+/g, ' ')
+    .trim()
+    .split(/(?<=[.!?])\s+(?=[A-Z0-9"“])/)
+    .map((s) => s.trim())
+    .filter((s) => s.length > 1);
+}
+
+const STOPWORDS = new Set(('a,an,the,and,or,but,if,then,else,when,while,after,before,during,through,between,of,to,in,on,at,by,for,from,with,as,into,about,over,under,per,via,is,are,was,were,be,been,being,has,have,had,will,would,can,could,should,may,might,must,do,does,did,it,its,this,that,these,those,there,here,what,which,who,whom,whose,how,why,not,no,yes,all,any,both,each,few,more,most,other,some,such,only,own,same,so,than,too,very,just,also,now,then,once,again,further,i,you,he,she,we,they,me,him,her,us,them,my,your,his,our,their,am,an,are,is,was,were,been,being,have,has,had,having,do,does,did,doing,would,should,could,ought,called,known,referred,i\'m,you\'re,he\'s,she\'s,it\'s,we\'re,they\'re,i\'ve,you\'ve,we\'ve,they\'ve,i\'d,you\'d,he\'d,she\'d,we\'d,they\'d,i\'ll,you\'ll,he\'ll,she\'ll,we\'ll,they\'ll,isn\'t,aren\'t,wasn\'t,weren\'t,hasn\'t,haven\'t,hadn\'t,doesn\'t,don\'t,didn\'t,won\'t,wouldn\'t,shan\'t,shouldn\'t,can\'t,cannot,couldn\'t,mustn\'t,let\'s,that\'s,who\'s,what\'s,here\'s,there\'s,when\'s,where\'s,why\'s,how\'s').split(','));
+
+// Words that are almost always sentence openers / generic filler — never
+// allowed as a card front on their own.
+const SENTENCE_STARTERS = new Set(('using,inside,without,plants,plant,the,this,these,those,when,while,after,before,during,through,between,in,on,at,by,for,from,with,as,but,and,so,if,then,however,therefore,thus,scientists,farmers,even,also,each,every,most,many,some,it,they,we,you,he,she,there,here,that,what,how,why,where,which,who,first,second,next,finally,overall,meanwhile,although,despite,because,since,until,unless,although,another,one,two,three,now,today,recently,later,soon,often,always,never,usually').split(','));
+
+// Generic nouns/verbs/adjectives that make poor flashcards even when repeated.
+const GENERIC_NOUNS = new Set(('process,energy,life,world,food,people,stage,part,way,result,use,thing,time,system,example,case,study,work,research,idea,problem,question,answer,number,amount,level,form,kind,type,group,area,place,water,air,earth,sun,day,year,man,woman,child,student,teacher,school,book,page,chapter,lesson,text,word,sentence,paragraph,section,topic,subject,field,concept,theory,method,model,approach,point,side,hand,eye,body,mind,foot,head,back,top,bottom,front,end,start,beginning,middle,center,line,space,room,house,home,family,friend,company,country,city,town,village,government,state,language,music,art,story,letter,name,age,class,unit,week,month,hour,minute,second,moment,period,development,growth,change,difference,relationship,condition,situation,environment,nature,material,object,substance,element,compound,structure,function,role,feature,characteristic,property,quality,ability,skill,knowledge,information,data,fact,evidence,reason,cause,effect,impact,influence,factor,issue,concern,need,want,help,support,service,product,market,price,cost,value,money,account,record,report,event,activity,action,decision,choice,option,chance,risk,goal,plan,project,program,policy,rule,law,right,duty,power,stored,green,capture,captured,provide,provides,provided,release,released,convert,converts,build,builds,develop,develops,helps,slow,feed,feeds,grow,grows,burn,burns,began,begin,lack,depend,depends,studies,understand,absorb,absorbs,split,combine,combined,using,used,make,makes,made,take,takes,give,gives,given,get,gets,go,goes,come,comes,see,sees,know,think,say,said,molecules,molecule,gas,byproduct,simple,better,around,world,today,ancient,millions,later,first,next,last,good,bad,new,old,big,small,long,short,high,low,hot,cold,light,dark,red,blue,white,black,green'.split(',').map((w) => w.trim()).filter(Boolean)));
+
+function tokenize(sentence) {
+  // Words, keeping hyphenated words and apostrophes inside a word.
+  return sentence.match(/[A-Za-z][A-Za-z0-9]*(?:[-'][A-Za-z0-9]+)*/g) || [];
+}
+
+function cleanWord(w) { return w.replace(/^[^A-Za-z]+|[^A-Za-z]+$/g, ''); }
+
+/* ------------------- extractive summarizer ------------------------ */
+
+function extractiveSummary(text, maxSentences = 4) {
+  const sentences = splitSentences(text);
+  if (sentences.length <= maxSentences) return sentences.join(' ');
+  const freq = new Map();
+  for (const s of sentences) {
+    for (const w of tokenize(s)) {
+      const lw = w.toLowerCase();
+      if (lw.length < 3 || STOPWORDS.has(lw)) continue;
+      freq.set(lw, (freq.get(lw) || 0) + 1);
+    }
+  }
+  const scored = sentences.map((s, i) => {
+    let score = 0;
+    for (const w of tokenize(s)) {
+      const lw = w.toLowerCase();
+      if (freq.has(lw)) score += freq.get(lw);
+    }
+    // Mild preference for earlier sentences (topic sentences).
+    score += (sentences.length - i) * 0.15;
+    return { s, i, score };
+  });
+  scored.sort((a, b) => b.score - a.score);
+  return scored.slice(0, maxSentences).sort((a, b) => a.i - b.i).map((x) => x.s).join(' ');
+}
+
+/* --------------------- key-term extraction ------------------------ */
+
+function extractKeyTerms(text) {
+  const sentences = splitSentences(text);
+  const freq = new Map();          // lower word -> count
+  const firstSeen = new Map();     // lower word -> {sentence, index}
+  const everMidSentence = new Set();
+  const definedTerms = new Set();  // words right after "called" / "known as"
+
+  sentences.forEach((s, si) => {
+    const words = tokenize(s);
+    words.forEach((w, wi) => {
+      const lw = w.toLowerCase();
+      if (lw.length < 3 || STOPWORDS.has(lw)) return;
+      freq.set(lw, (freq.get(lw) || 0) + 1);
+      if (!firstSeen.has(lw)) firstSeen.set(lw, { sentence: si, index: wi });
+      if (wi > 0) everMidSentence.add(lw);
+    });
+    // "called X" / "known as the X" definitional pattern — ALL occurrences in
+    // the sentence (a sentence can define two terms). Take one word for a
+    // lowercase term ("called chlorophyll"), two words only when the first is
+    // capitalized and the second is not a stopword ("known as the Calvin cycle",
+    // but "called ATP and NADPH" gives just "ATP").
+    for (const m of s.matchAll(/(?:called|known as|referred to as)\s+(?:the\s+)?([A-Z][A-Za-z0-9-]*(?:\s+[a-z][A-Za-z0-9-]*)?|[a-z][A-Za-z0-9-]*)/gi)) {
+      let term = m[1].trim();
+      const parts = term.split(/\s+/);
+      if (parts.length === 2 && STOPWORDS.has(parts[1].toLowerCase())) term = parts[0];
+      term = term.toLowerCase();
+      definedTerms.add(term);
+      term.split(/\s+/).forEach((w) => definedTerms.add(w));
+    }
+  });
+
+  // Candidate phrases: Capitalized word + 1-2 following lowercase words,
+  // e.g. "Calvin cycle", "light-dependent reactions" is caught via the
+  // definitional pattern; two capitalized words in a row also count.
+  const phraseCount = new Map();   // phrase lower -> count
+  const phraseFirst = new Map();   // phrase lower -> {sentence, index}
+  const phraseDisplay = new Map();
+  const phraseMid = new Set();     // phrase lower -> ever occurs mid-sentence
+  sentences.forEach((s, si) => {
+    const words = tokenize(s);
+    for (let i = 0; i < words.length; i++) {
+      const w = words[i];
+      if (!/^[A-Z]/.test(w) || STOPWORDS.has(w.toLowerCase())) continue;
+      let phrase = null;
+      if (i + 1 < words.length && /^[a-z]/.test(words[i + 1]) && words[i + 1].length >= 3
+          && !STOPWORDS.has(words[i + 1].toLowerCase())) {
+        phrase = w + ' ' + words[i + 1];
+      } else if (i + 1 < words.length && /^[A-Z]/.test(words[i + 1])) {
+        phrase = w + ' ' + words[i + 1];
+      }
+      if (phrase) {
+        const key = phrase.toLowerCase();
+        phraseCount.set(key, (phraseCount.get(key) || 0) + 1);
+        if (!phraseFirst.has(key)) phraseFirst.set(key, { sentence: si, index: i });
+        if (!phraseDisplay.has(key)) phraseDisplay.set(key, phrase);
+        if (i > 0) phraseMid.add(key);
+      }
+    }
+  });
+
+  const candidates = new Map(); // key -> {display, score, firstSentence, firstIndex, midSentence}
+  function addCandidate(key, display, score, first, midSentence) {
+    const firstWord = key.split(/\s+/)[0];
+    if (SENTENCE_STARTERS.has(firstWord)) return;      // bare sentence starter
+    if (GENERIC_NOUNS.has(key)) return;                  // generic noun
+    const prev = candidates.get(key);
+    if (!prev || score > prev.score) {
+      candidates.set(key, { display, score, firstSentence: first.sentence, firstIndex: first.index, midSentence });
+    }
+  }
+
+  // Multi-word phrases
+  for (const [key, count] of phraseCount) {
+    const first = phraseFirst.get(key);
+    const words = key.split(/\s+/);
+    // A phrase counts only if it ever occurs mid-sentence, or is defined.
+    // (A phrase that only ever opens a sentence, e.g. "Glucose provides",
+    // is a bare sentence starter, not a term.)
+    const mid = phraseMid.has(key);
+    if (!mid && !definedTerms.has(key)) continue;
+    if (GENERIC_NOUNS.has(words[words.length - 1]) && words.length === 2 && SENTENCE_STARTERS.has(words[0])) continue;
+    let score = count * 2 + 1.5;                 // multi-word bonus
+    if (definedTerms.has(key)) score += 1;
+    addCandidate(key, phraseDisplay.get(key), score, first, mid);
+  }
+
+  // Lowercase word pairs that repeat (e.g. "carbon dioxide") are phrases too.
+  const pairCount = new Map();
+  const pairFirst = new Map();
+  const pairDisplay = new Map();
+  const pairMid = new Set();
+  sentences.forEach((s, si) => {
+    const words = tokenize(s);
+    for (let i = 0; i + 1 < words.length; i++) {
+      const a = words[i].toLowerCase(), b = words[i + 1].toLowerCase();
+      if (a.length < 3 || b.length < 3 || STOPWORDS.has(a) || STOPWORDS.has(b)) continue;
+      const key = a + ' ' + b;
+      pairCount.set(key, (pairCount.get(key) || 0) + 1);
+      if (!pairFirst.has(key)) pairFirst.set(key, { sentence: si, index: i });
+      if (!pairDisplay.has(key)) pairDisplay.set(key, words[i] + ' ' + words[i + 1]);
+      if (i > 0) pairMid.add(key);
+    }
+  });
+  for (const [key, count] of pairCount) {
+    if (count < 2 || phraseCount.has(key)) continue;
+    const first = pairFirst.get(key);
+    let score = count * 2 + 1.5;
+    if (definedTerms.has(key)) score += 1;
+    addCandidate(key, pairDisplay.get(key), score, first, pairMid.has(key));
+  }
+
+  // Words already covered by a chosen phrase are not separate terms.
+  const phraseWords = new Set();
+  for (const key of candidates.keys()) key.split(/\s+/).forEach((w) => phraseWords.add(w));
+
+  // Single words
+  for (const [lw, count] of freq) {
+    if (GENERIC_NOUNS.has(lw)) continue;
+    if (phraseWords.has(lw)) continue;
+    const first = firstSeen.get(lw);
+    const mid = everMidSentence.has(lw);
+    const defined = definedTerms.has(lw);
+    let score = 0;
+    if (count >= 2) score = count;               // repeated content word
+    else if (mid && /^[A-Z]/.test(displayForm(lw, sentences))) score = 1.5; // capitalized mid-sentence
+    else if (defined) score = 2;                 // defined term ("called X")
+    else continue;
+    // Never accept a word that ONLY ever appears as a sentence opener.
+    if (!mid && !defined) continue;
+    addCandidate(lw, displayForm(lw, sentences), score, first, mid);
+  }
+
+  const ranked = [...candidates.values()]
+    .sort((a, b) => (b.score - a.score) || (a.firstSentence - b.firstSentence) || (a.firstIndex - b.firstIndex));
+  return ranked.slice(0, MAX_CARDS).map((c) => c.display);
+
+  function displayForm(lw, sents) {
+    for (const s of sents) {
+      for (const w of tokenize(s)) {
+        if (w.toLowerCase() === lw) return w;
+      }
+    }
+    return lw;
+  }
+}
+
+function makeFlashcards(text) {
+  const terms = extractKeyTerms(text);
+  const sentences = splitSentences(text);
+  return terms.map((term) => {
+    const back = sentences.find((s) => s.toLowerCase().includes(term.toLowerCase())) || '';
+    return { front: term, back, known: 0 };
+  });
+}
+
+function makeQuiz(text) {
+  const terms = extractKeyTerms(text);
+  const sentences = splitSentences(text);
+  const questions = [];
+  for (const term of terms) {
+    if (questions.length >= MAX_QUIZ) break;
+    const s = sentences.find((x) => x.toLowerCase().includes(term.toLowerCase()));
+    if (!s) continue;
+    // Blank the term (whole-word, case-insensitive).
+    const escaped = term.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const re = new RegExp('\\b' + escaped.replace(/\s+/g, '\\s+') + '\\b', 'i');
+    if (!re.test(s)) continue;
+    const question = s.replace(re, '_____');
+    const distractors = terms.filter((t) => t.toLowerCase() !== term.toLowerCase())
+      .sort(() => 0.5 - Math.random()).slice(0, 3);
+    if (distractors.length < 3) continue;
+    const options = [term, ...distractors].sort(() => 0.5 - Math.random());
+    questions.push({ question, answer: term, options });
+  }
+  return questions;
+}
+
+/* --------------------- transformer summarizer --------------------- */
+
+async function loadSummarizer(onProgress) {
+  if (summarizer) return summarizer;
+  const mod = await import(transformersUrl);
+  if (modelBase) { mod.env.localModelPath = modelBase; mod.env.allowRemoteModels = false; }
+  if (wasmPaths) { try { mod.env.backends.onnx.wasm.wasmPaths = wasmPaths; } catch (e) { /* older build */ } }
+  summarizer = await mod.pipeline('summarization', MODEL_ID, {
+    quantized: true,
+    progress_callback: (p) => { if (onProgress && p && p.status) onProgress(p); },
+  });
+  return summarizer;
+}
+
+function chunkSentences(sentences, maxChars = 900, maxChunks = 3) {
+  const chunks = [];
+  let cur = '';
+  for (const s of sentences) {
+    if (cur && cur.length + s.length + 1 > maxChars) {
+      chunks.push(cur);
+      cur = s;
+      if (chunks.length >= maxChunks) return chunks;
+    } else {
+      cur = cur ? cur + ' ' + s : s;
+    }
+  }
+  if (cur && chunks.length < maxChunks) chunks.push(cur);
+  return chunks.slice(0, maxChunks);
+}
+
+async function transformerSummary(text, onProgress) {
+  const pipe = await loadSummarizer(onProgress);
+  const chunks = chunkSentences(splitSentences(text));
+  const parts = [];
+  for (const c of chunks) {
+    const out = await pipe(c, { max_length: 130, min_length: 30 });
+    const t = Array.isArray(out) ? out[0]?.summary_text : out?.summary_text;
+    if (t) parts.push(t.trim());
+  }
+  return parts.join(' ');
+}
+
+/* --------------------------- app state ---------------------------- */
+
+const state = {
+  text: '',
+  summary: '',
+  mode: '',           // 'transformer' | 'fallback' | 'extractive'
+  cards: [],
+  cardIndex: 0,
+  quiz: [],
+  quizIndex: 0,
+  score: 0,
+  answered: 0,
+  title: 'FlashForge study deck',
+};
+
+function setPill(mode) {
+  state.mode = mode;
+  if (mode === 'transformer') {
+    pillEl.textContent = 'transformer (in-browser AI)';
+    pillEl.className = 'pill transformer';
+  } else if (mode === 'fallback') {
+    pillEl.textContent = 'extractive fallback — model could not load';
+    pillEl.className = 'pill fallback';
+  } else {
+    pillEl.textContent = 'extractive (offline)';
+    pillEl.className = 'pill offline';
+  }
+}
+
+function setStatus(html, spinning = false) {
+  statusEl.innerHTML = spinning ? '<span class="spinner"></span>' + html : html;
+}
+
+function showError(msg) {
+  errorEl.textContent = msg;
+  errorEl.style.display = 'block';
+}
+function hideError() { errorEl.style.display = 'none'; }
+
+async function generate() {
+  const text = lessonEl.value.trim();
+  if (text.length < MIN_INPUT_CHARS) {
+    showError(`Please paste a longer lesson — at least ${MIN_INPUT_CHARS} characters so there's enough to summarize (currently ${text.length}).`);
+    resultsEl.classList.remove('visible');
+    return false;
+  }
+  hideError();
+  state.text = text;
+  state.title = 'FlashForge study deck';
+  const useTransformer = $('use-transformer').checked;
+
+  if (useTransformer) {
+    setStatus('Loading in-browser AI model… first run downloads ~500 MB (one-time, cached).', true);
+    try {
+      const t0 = performance.now();
+      const summary = await transformerSummary(text, (p) => {
+        if (p.status === 'downloading' || p.status === 'progress') {
+          setStatus(`Downloading model weights… ${p.file || ''} ${p.progress ? Math.round(p.progress) + '%' : ''}`, true);
+        }
+      });
+      state.summary = summary;
+      setPill('transformer');
+      const secs = ((performance.now() - t0) / 1000).toFixed(1);
+      setStatus(`Summary generated with the in-browser transformer in ${secs}s — nothing was uploaded.`);
+    } catch (e) {
+      console.warn('Transformer failed, using extractive fallback:', e);
+      state.summary = extractiveSummary(text);
+      setPill('fallback');
+      setStatus('The in-browser model could not load (offline or blocked network) — used the built-in extractive summarizer instead. Everything still works.');
+    }
+  } else {
+    state.summary = extractiveSummary(text);
+    setPill('extractive');
+    setStatus('Extractive summary generated locally — no model download needed.');
+  }
+
+  state.cards = makeFlashcards(text);
+  state.cardIndex = 0;
+  state.quiz = makeQuiz(text);
+  state.quizIndex = 0;
+  state.score = 0;
+  state.answered = 0;
+
+  renderSummary();
+  renderCard();
+  renderQuiz();
+  resultsEl.classList.add('visible');
+  return true;
+}
+
+function renderSummary() { summaryEl.textContent = state.summary; }
+
+function renderCard() {
+  const card = state.cards[state.cardIndex];
+  const fc = $('flashcard');
+  fc.classList.remove('flipped');
+  if (!card) {
+    $('card-front').textContent = 'No flashcards for this lesson.';
+    $('card-back').textContent = 'Try a longer lesson with more key terms.';
+    $('know-btn').disabled = true;
+    $('still-btn').disabled = true;
+    $('next-card-btn').disabled = true;
+  } else {
+    $('card-front').textContent = card.front;
+    $('card-back').textContent = card.back;
+    $('know-btn').disabled = false;
+    $('still-btn').disabled = false;
+    $('next-card-btn').disabled = false;
+  }
+  updateProgress();
+}
+
+function updateProgress() {
+  const total = state.cards.length;
+  const mastered = state.cards.filter((c) => c.known >= 2).length;
+  $('progress-fill').style.width = total ? (mastered / total * 100) + '%' : '0%';
+  $('progress-text').textContent = `${mastered} of ${total} cards mastered`;
+}
+
+function renderQuiz() {
+  const q = state.quiz[state.quizIndex];
+  const optsEl = $('quiz-options');
+  optsEl.innerHTML = '';
+  if (!q) {
+    $('quiz-question').textContent = 'No quiz questions for this lesson — try a longer text with more key terms.';
+    $('next-q-btn').disabled = true;
+  } else {
+    $('quiz-question').innerHTML = '';
+    // Render with the blank highlighted.
+    const parts = q.question.split('_____');
+    parts.forEach((part, i) => {
+      $('quiz-question').append(document.createTextNode(part));
+      if (i < parts.length - 1) {
+        const b = document.createElement('span');
+        b.className = 'blank';
+        b.textContent = '_____';
+        $('quiz-question').append(b);
+      }
+    });
+    q.options.forEach((opt) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.textContent = opt;
+      btn.addEventListener('click', () => answerQuiz(btn, opt, q));
+      optsEl.append(btn);
+    });
+    $('next-q-btn').disabled = false;
+  }
+  $('score-text').textContent = `Score ${state.score}/${state.answered}`;
+}
+
+function answerQuiz(btn, chosen, q) {
+  const optsEl = $('quiz-options');
+  const buttons = [...optsEl.querySelectorAll('button')];
+  buttons.forEach((b) => { b.disabled = true; });
+  state.answered += 1;
+  if (chosen === q.answer) {
+    btn.classList.add('correct');
+    state.score += 1;
+  } else {
+    btn.classList.add('wrong');
+    const right = buttons.find((b) => b.textContent === q.answer);
+    if (right) right.classList.add('correct');
+  }
+  $('score-text').textContent = `Score ${state.score}/${state.answered}`;
+}
+
+function downloadDeck() {
+  const deck = {
+    title: state.title,
+    summary: state.summary,
+    cards: state.cards.map((c) => ({ front: c.front, back: c.back, known: c.known })),
+    quiz: state.quiz.map((q) => ({ question: q.question, answer: q.answer, options: q.options })),
+  };
+  const blob = new Blob([JSON.stringify(deck, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'flashforge-deck.json';
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+async function copySummary() {
+  try {
+    await navigator.clipboard.writeText(state.summary);
+    setStatus('Summary copied to clipboard.');
+  } catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = state.summary;
+    document.body.append(ta);
+    ta.select();
+    try { document.execCommand('copy'); setStatus('Summary copied to clipboard.'); }
+    catch (e2) { setStatus('Copy failed — please select the summary text manually.'); }
+    ta.remove();
+  }
+}
+
+/* --------------------------- wiring ------------------------------- */
+
+$('load-sample').addEventListener('click', () => {
+  lessonEl.value = SAMPLE_LESSON;
+  lessonEl.setSelectionRange(0, 0);
+  hideError();
+  lessonEl.focus();
+  lessonEl.scrollTop = 0;
+});
+$('generate').addEventListener('click', async () => {
+  $('generate').disabled = true;
+  try { await generate(); } finally { $('generate').disabled = false; }
+});
+$('flashcard').addEventListener('click', () => $('flashcard').classList.toggle('flipped'));
+$('flashcard').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('flashcard').classList.toggle('flipped'); }
+});
+$('know-btn').addEventListener('click', () => {
+  const card = state.cards[state.cardIndex];
+  if (!card) return;
+  card.known = Math.min(2, card.known + 1);
+  updateProgress();
+  if (state.cards.length > 1) {
+    state.cardIndex = (state.cardIndex + 1) % state.cards.length;
+    renderCard();
+  }
+});
+$('still-btn').addEventListener('click', () => {
+  const card = state.cards[state.cardIndex];
+  if (!card) return;
+  card.known = 0;
+  updateProgress();
+});
+$('next-card-btn').addEventListener('click', () => {
+  if (!state.cards.length) return;
+  state.cardIndex = (state.cardIndex + 1) % state.cards.length;
+  renderCard();
+});
+$('next-q-btn').addEventListener('click', () => {
+  if (!state.quiz.length) return;
+  state.quizIndex = (state.quizIndex + 1) % state.quiz.length;
+  renderQuiz();
+});
+$('download-deck').addEventListener('click', downloadDeck);
+$('copy-summary').addEventListener('click', copySummary);
+
+/* Test hooks (kept, clean). */
+window.__app = {
+  state: () => ({
+    text: state.text, summary: state.summary, mode: state.mode,
+    cards: state.cards.map((c) => ({ front: c.front, back: c.back, known: c.known })),
+    cardIndex: state.cardIndex,
+    quiz: state.quiz,
+    quizIndex: state.quizIndex,
+    score: state.score, answered: state.answered,
+    resultsVisible: resultsEl.classList.contains('visible'),
+    errorVisible: errorEl.style.display === 'block',
+  }),
+  generate,
+  extractiveSummary,
+  extractKeyTerms,
+  makeFlashcards,
+  makeQuiz,
+  setTransformersUrl: (u) => { transformersUrl = u; },
+  setModelBase: (b) => { modelBase = b; },
+  setWasmPaths: (p) => { wasmPaths = p; },
+};
+</script>
+</body>
+</html>
